@@ -213,6 +213,7 @@ gtest_SOURCES = \
 	ucs/test_strided_alloc.cc \
 	ucs/test_string.cc \
 	ucs/test_sys.cc \
+	ucs/test_sys_pidfd_fallback.cc \
 	ucs/test_topo.cc \
 	ucs/test_topo_groups.cc \
 	ucs/test_sock.cc \

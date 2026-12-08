@@ -1330,19 +1330,24 @@ UCS_TEST_P(test_cuda_ipc_md, posix_fd_same_node_ipc)
 {
 #if UCT_CUDA_IPC_HAVE_POSIX_FD
     int pidfd = syscall(UCS_SYS_PIDFD_OPEN, getpid(), 0);
-    if ((pidfd < 0) && ((errno == ENOSYS) || (errno == EPERM))) {
-        UCS_TEST_SKIP_R("pidfd_open is unavailable");
+    if (pidfd < 0) {
+        int error = errno;
+        if ((error == ENOSYS) || (error == EPERM)) {
+            UCS_TEST_SKIP_R("pidfd_open is unavailable");
+        }
+        FAIL() << "pidfd_open errno: " << error;
     }
-    ASSERT_GE(pidfd, 0) << "pidfd_open errno: " << errno;
 
     /* Duplicate the pidfd itself to probe without assuming another FD is open. */
     int local_fd = syscall(UCS_SYS_PIDFD_GETFD, pidfd, pidfd, 0);
     int error    = errno;
     close(pidfd);
-    if ((local_fd < 0) && ((error == ENOSYS) || (error == EPERM))) {
-        UCS_TEST_SKIP_R("pidfd_getfd is unavailable");
+    if (local_fd < 0) {
+        if ((error == ENOSYS) || (error == EPERM)) {
+            UCS_TEST_SKIP_R("pidfd_getfd is unavailable");
+        }
+        FAIL() << "pidfd_getfd errno: " << error;
     }
-    ASSERT_GE(local_fd, 0) << "pidfd_getfd errno: " << error;
     close(local_fd);
 
     cuda_posix_fd_mem_buffer buf(4096, UCS_MEMORY_TYPE_CUDA);

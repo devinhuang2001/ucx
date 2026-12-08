@@ -10,6 +10,7 @@
 #include <uct/uct_test.h>
 
 extern "C" {
+#include <ucs/sys/pidfd_def.h>
 #include <uct/ze/base/ze_base.h>
 #include <uct/ze/ze_ipc/ze_ipc_md.h>
 }
@@ -634,6 +635,11 @@ protected:
     void test_put_get(bool other_device = false, bool collide_fd = false)
     {
         const char *peer_fd = getenv(PEER_FD_ENV);
+
+#if !UCS_SYS_HAVE_PIDFD
+        /* The importer takes the exporter's fd with pidfd_getfd() */
+        UCS_TEST_SKIP_R("built without pidfd support");
+#endif
 
         if (peer_fd == NULL) {
             run_exporter(other_device, collide_fd);

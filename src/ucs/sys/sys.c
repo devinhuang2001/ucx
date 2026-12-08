@@ -2,6 +2,7 @@
  * Copyright (c) NVIDIA CORPORATION & AFFILIATES, 2001-2026. ALL RIGHTS RESERVED.
  * Copyright (c) UT-Battelle, LLC. 2014-2019. ALL RIGHTS RESERVED.
  * Copyright (C) ARM Ltd. 2016-2017.  ALL RIGHTS RESERVED.
+ * Copyright (C) Intel Corporation, 2026. ALL RIGHTS RESERVED.
  *
  * See file LICENSE for terms.
  */
@@ -13,6 +14,7 @@
 
 #include <ucs/algorithm/crc.h>
 #include <ucs/sys/checker.h>
+#include <ucs/sys/pidfd_def.h>
 #include <ucs/sys/ptr_arith.h>
 #include <ucs/sys/string.h>
 #include <ucs/sys/sock.h>
@@ -985,6 +987,46 @@ int ucs_sys_ptrace_enable_peers()
             "ptrace_scope is %s%s, ptrace access from peers is %sallowed",
             value, extra_info_str, allowed ? "" : "not ");
     return allowed;
+}
+
+ucs_status_t
+ucs_sys_pidfd_getfd(pid_t pid, int fd, ucs_log_level_t err_level, int *fd_p)
+{
+#if UCS_SYS_HAVE_PIDFD
+    ucs_status_t status;
+    int pidfd, local_fd;
+
+    pidfd = syscall(UCS_SYS_PIDFD_OPEN, pid, 0);
+    if (pidfd < 0) {
+        ucs_log(err_level, "pidfd_open(pid %d) failed: %m", pid);
+        return UCS_ERR_IO_ERROR;
+    }
+
+    local_fd = syscall(UCS_SYS_PIDFD_GETFD, pidfd, fd, 0);
+    if (local_fd < 0) {
+        ucs_log(err_level, "pidfd_getfd(pid %d, fd %d) failed: %m", pid, fd);
+        status = UCS_ERR_IO_ERROR;
+        goto out_close_pidfd;
+    }
+
+    ucs_debug("duplicated fd %d of pid %d to fd %d", fd, pid, local_fd);
+    *fd_p  = local_fd;
+    status = UCS_OK;
+
+out_close_pidfd:
+    close(pidfd);
+    return status;
+#else
+    ucs_log(err_level, "pidfd_getfd(pid %d, fd %d) is not supported", pid, fd);
+    return UCS_ERR_UNSUPPORTED;
+#endif
+}
+
+void ucs_sys_pidfd_enable_peers()
+{
+#if UCS_SYS_HAVE_PIDFD
+    ucs_sys_ptrace_enable_peers();
+#endif
 }
 
 /**

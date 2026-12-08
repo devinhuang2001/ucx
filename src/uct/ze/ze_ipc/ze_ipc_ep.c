@@ -1,5 +1,5 @@
 /*
- * Copyright (C) Intel Corporation, 2023-2024. ALL RIGHTS RESERVED.
+ * Copyright (C) Intel Corporation, 2023-2026. ALL RIGHTS RESERVED.
  * See file LICENSE for terms.
  */
 
@@ -16,7 +16,6 @@
 #include <uct/base/uct_iov.inl>
 #include <ucs/debug/memtrack_int.h>
 #include <ucs/sys/math.h>
-#include <ucs/sys/pidfd_def.h>
 #include <ucs/type/class.h>
 #include <ucs/profile/profile.h>
 
@@ -25,49 +24,6 @@
 
 #define UCT_ZE_IPC_PUT 0
 #define UCT_ZE_IPC_GET 1
-
-/*
- *
- * @param remote_pid  PID of the process that owns the fd
- * @param remote_fd   File descriptor in the remote process
- * @return            Local fd on success, -1 on error
- */
-int uct_ze_ipc_dup_fd_from_pid(pid_t remote_pid, int remote_fd)
-{
-#if UCS_SYS_HAVE_PIDFD
-    int pidfd, local_fd;
-
-    /* Skip if same process */
-    if (remote_pid == getpid()) {
-        return remote_fd;
-    }
-
-    /* Open pidfd for the remote process */
-    pidfd = syscall(UCS_SYS_PIDFD_OPEN, remote_pid, 0);
-    if (pidfd < 0) {
-        ucs_error("ze_ipc: pidfd_open(%d) failed: %m", remote_pid);
-        return -1;
-    }
-
-    /* Duplicate the fd from remote process */
-    local_fd = syscall(UCS_SYS_PIDFD_GETFD, pidfd, remote_fd, 0);
-    if (local_fd < 0) {
-        ucs_error("ze_ipc: pidfd_getfd(pidfd=%d, remote_fd=%d) failed: %m",
-                  pidfd, remote_fd);
-        close(pidfd);
-        return -1;
-    }
-
-    close(pidfd);
-    ucs_debug("ze_ipc: duplicated fd %d from pid %d -> local fd %d (uncached)",
-              remote_fd, remote_pid, local_fd);
-    return local_fd;
-#else
-    ucs_error("ze_ipc: pidfd_getfd not supported on this system");
-    return -1;
-#endif
-}
-
 
 static UCS_CLASS_INIT_FUNC(uct_ze_ipc_ep_t, const uct_ep_params_t *params)
 {
